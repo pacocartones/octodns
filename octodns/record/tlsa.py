@@ -268,7 +268,7 @@ class TlsaValue(EqualityTupleMixin, dict):
                 selector,
                 matching_type,
                 certificate_association_data,
-            ) = value.split(None, 3)
+            ) = value.split(' ', 3)
         except ValueError:
             raise RdataParseError()
         try:
