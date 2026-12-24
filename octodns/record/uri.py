@@ -145,6 +145,9 @@ class UriValue(EqualityTupleMixin, dict):
         UriValueRfcValidator('uri-value-rfc', sets={'strict'}),
     ]
 
+    # the scheme, then any userinfo and the host when there's an authority
+    _scheme_host_re = re.compile(r'^([^:/?#]+:)(?:(//(?:[^/?#]*@)?)([^/?#]*))?')
+
     @classmethod
     def _schema(cls):
         return {
@@ -185,12 +188,24 @@ class UriValue(EqualityTupleMixin, dict):
     def process(cls, values):
         return [cls(v) for v in values]
 
+    @classmethod
+    def _normalize_target(cls, target):
+        # the scheme and host are case-insensitive, assume the rest isn't
+        target = cls._scheme_host_re.sub(
+            lambda m: f'{m[1].lower()}{m[2] or ""}{idna_encode(m[3] or "")}',
+            target,
+        )
+        # only encode the labels that need it, idna_encode lower-cases them
+        return '.'.join(
+            p if p.isascii() else idna_encode(p) for p in target.split('.')
+        )
+
     def __init__(self, value):
         super().__init__(
             {
                 'priority': int(value['priority']),
                 'weight': int(value['weight']),
-                'target': idna_encode(value['target']),
+                'target': self._normalize_target(value['target']),
             }
         )
 
