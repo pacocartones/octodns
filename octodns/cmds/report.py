@@ -188,7 +188,7 @@ def main():
                 csvrow.append(answer)
 
             csvrow.append(bool(len(values_check) == 1))
-            if any(',' in str(value) for value in csvrow):
+            if True:
                 csvout_quoted.writerow(csvrow)
             else:
                 csvout.writerow(csvrow)
