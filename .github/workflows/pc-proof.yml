@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/r110-UC1-proof2"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "951a6a66111e88df618a1f3ffed7e581800ecfac"
+  RED: "495da9cb19a673ac71b053bf23e24f3c58f63489"
+  GREEN: "2530466ec286e6c2e3d65edbeb4d6da0ac94c67c"
+  REVERT: "85d33a6ca2479f4ea63d7c02a1215772c38d7f1a"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -r requirements.txt && python -m pip install -q --no-deps git+https://github.com/octodns/octodns-bind@5b9db23a536cef61f3bbb91bcbde9a41a523e13d"
+  RUNNER: "python -m pytest"
+  TEST: "--disable-socket tests/test_octodns_record_uri.py"
+  REASON: "Some/Path"
+  REPEAT: "10"
+  SUITE: "./script/cibuild"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "2530466ec286e6c2e3d65edbeb4d6da0ac94c67c", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
