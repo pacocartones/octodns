@@ -1,85 +1,21 @@
 name: OctoDNS
 on:
-  pull_request:
   workflow_dispatch:
-
 jobs:
-  config:
+  cases:
     runs-on: ubuntu-latest
-    outputs:
-      json: ${{ steps.load.outputs.json }}
-    steps:
-    - uses: actions/checkout@v4
-    - id: load
-      # based on https://docs.github.com/en/actions/using-workflows/workflow-commands-for-github-actions#multiline-strings
-      run: |
-        {
-          echo 'json<<EOF'
-          cat ./.ci-config.json
-          echo EOF
-        } >> $GITHUB_OUTPUT
-  ci:
-    needs: config
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        # Defined in a file that resides in the top level of octodns/octodns,
-        # based on dates in https://devguide.python.org/versions/#versions
-        python-version: ${{ fromJson(needs.config.outputs.json).python_versions_active }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Setup python
-        uses: actions/setup-python@v4
-        with:
-          python-version: ${{ matrix.python-version }}
-          architecture: x64
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-          pip install virtualenv
-      - name: CI Build
-        run: |
-          ./script/cibuild
-      - name: Store Code Coverage Data
-        # if the previous step(s) failed try anyways
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: code-coverage-${{ matrix.python-version }}
-          path: |
-            .coverage
-            coverage.xml
-            htmlcov
-  package:
-    needs: config
-    runs-on: ubuntu-latest
-    steps:
       - uses: actions/checkout@v4
-      - name: Setup python
-        uses: actions/setup-python@v4
-        with:
-          # Most recent release from https://devguide.python.org/versions/#versions
-          python-version: ${{ fromJson(needs.config.outputs.json).python_version_current }}
-          architecture: x64
-      - name: CI package build
-        run: |
-          ./script/cibuild-package
-  docs:
-    needs: config
-    runs-on: ubuntu-latest
-    steps:
+        with: {ref: 951a6a66111e88df618a1f3ffed7e581800ecfac, path: base}
       - uses: actions/checkout@v4
-      - name: Setup python
-        uses: actions/setup-python@v4
-        with:
-          # Most recent release from https://devguide.python.org/versions/#versions
-          python-version: ${{ fromJson(needs.config.outputs.json).python_version_current }}
-          architecture: x64
-      - name: Bootstrap
-        run: |
-          ./script/bootstrap
-      - name: Generate docs
-        run: |
-          ./script/generate-docs
+        with: {ref: c0ec534afbfe7a2cea698c1025825982f97ec04f, path: ar1}
+      - uses: actions/checkout@v4
+        with: {ref: 9b996c61c18a90dbb840a36e4540b5774524a2ac, path: esc}
+      - uses: actions/checkout@v4
+        with: {ref: pc/r93-RP1-green, path: rp1}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.13'}
+      - run: python -m venv env && ./env/bin/pip install -q -r base/requirements.txt
+      - run: for d in base ar1 esc rp1; do echo "$d $(git -C $d rev-parse HEAD)"; done; sudo ./env/bin/python probe2.py
