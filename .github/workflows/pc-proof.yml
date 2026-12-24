@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/r110-LO1-mutants"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "951a6a66111e88df618a1f3ffed7e581800ecfac"
+  RED: "3c9eb855544492b7cdd7a26703ff9dddf992d5ea"
+  GREEN: "a5a3bf4e8f89857827681e5d353d6f04e2b947d5"
+  REVERT: "7bae4424fbef4d7dfc38c7a283cd1f7f7876250e"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -r requirements.txt"
+  RUNNER: "python -m pytest"
+  TEST: "--disable-socket tests/test_octodns_record_loc.py"
+  REASON: "RdataParseError"
+  REPEAT: "1"
+  SUITE: "./script/cibuild"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "a5a3bf4e8f89857827681e5d353d6f04e2b947d5", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
