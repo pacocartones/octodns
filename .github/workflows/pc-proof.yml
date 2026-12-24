@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/pruebas1-RP1-proof2"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "951a6a66111e88df618a1f3ffed7e581800ecfac"
+  RED: "8238a568a73e1a3ceb6d753baf98ed7628032664"
+  GREEN: "9b996c61c18a90dbb840a36e4540b5774524a2ac"
+  REVERT: "4159eba5d3ea32cf58b7b2ee60dd9fd44859ef6e"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -r requirements.txt && sudo sysctl -q net.ipv4.ip_unprivileged_port_start=53"
+  RUNNER: "python -m pytest"
+  TEST: "--disable-socket tests/test_octodns_cmds_report.py"
+  REASON: "need to escape, but no escapechar set"
+  REPEAT: "10"
+  SUITE: "./script/cibuild  # its last step is script/coverage, at 100%"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "9b996c61c18a90dbb840a36e4540b5774524a2ac", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
