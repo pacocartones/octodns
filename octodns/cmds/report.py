@@ -169,7 +169,10 @@ def main():
 
     output = StringIO()
     if output_format == 'csv':
-        csvout = writer(output, quoting=QUOTE_NONE, quotechar=None)
+        # values can contain commas, e.g. DMARC's rua or HTTPS's alpn
+        csvout = writer(
+            output, quoting=QUOTE_NONE, quotechar=None, escapechar='\\'
+        )
         csvheader = ['Name', 'Type', 'TTL']
         csvheader = [*csvheader, *resolvers]
         csvheader.append('Consistent')
