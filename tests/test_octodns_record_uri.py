@@ -8,7 +8,7 @@ from helpers import SimpleProvider
 
 from octodns.record import Record
 from octodns.record.exception import ValidationError
-from octodns.record.rr import RdataParseError
+from octodns.record.rr import RdataParseError, Rrset
 from octodns.record.uri import (
     UriNameRfcValidator,
     UriRecord,
@@ -153,6 +153,56 @@ class TestRecordUri(TestCase):
             {'ttl': 32, 'value': UriValue.parse_rdata_text(rdata)},
         )
         self.assertEqual(rdata, record.values[0].rdata_text)
+
+    def test_uri_target_case(self):
+        # only the scheme and host of a URI are case-insensitive, the rest of
+        # the target has to be left as it was written
+        target = 'https://www.unit.tests/Some/Path?Token=AbC#Top'
+        rdata = f'1 2 "{target}"'
+        value = {'priority': 1, 'weight': 2, 'target': target}
+        record = Record.new(
+            self.zone, '_uri._tcp', {'type': 'URI', 'ttl': 32, 'value': value}
+        )
+        self.assertEqual(target, record.values[0].target)
+        self.assertEqual([rdata], record.to_rrset().rdatas)
+        self.assertEqual(target, record.data['value']['target'])
+
+        # same when it comes from a provider
+        existing = Record.from_rrset(
+            self.zone, Rrset('_uri._tcp.unit.tests.', 'URI', 32, [rdata])
+        )
+        self.assertEqual(target, existing.values[0].target)
+        self.assertFalse(record.changes(existing, SimpleProvider()))
+
+        # a target that only differs in case is a change
+        value = {**value, 'target': target.lower()}
+        lower = UriRecord(self.zone, '_uri._tcp', {'ttl': 32, 'value': value})
+        self.assertTrue(record.changes(lower, SimpleProvider()))
+
+        for target, expected in (
+            # the scheme and host are still normalized to lower-case
+            (
+                'HTTPS://WWW.Unit.Tests:8080/Some/Path',
+                'https://www.unit.tests:8080/Some/Path',
+            ),
+            ('https://WWW.Unit.Tests?Q=A', 'https://www.unit.tests?Q=A'),
+            ('https://WWW.Unit.Tests#Top', 'https://www.unit.tests#Top'),
+            ('https://WWW.Unit.Tests/@Me:X', 'https://www.unit.tests/@Me:X'),
+            # but not any userinfo between them
+            ('ftp://Some.One@FTP.Unit.Tests', 'ftp://Some.One@ftp.unit.tests'),
+            # and there isn't always a host, or a scheme
+            ('MAILTO:Some.One@unit.tests', 'mailto:Some.One@unit.tests'),
+            ('/Some/Path:X', '/Some/Path:X'),
+            # labels with non-ascii chars are still idna encoded
+            (
+                'https://www.Zajęzyk.PL/Some/Path',
+                'https://www.xn--zajzyk-y4a.pl/Some/Path',
+            ),
+            ('https://Zajęzyk.pl/Some', 'https://xn--zajzyk-y4a.pl/Some'),
+            ('krb5srv:M:udp:a.zajęzyk.pl', 'krb5srv:M:udp:a.xn--zajzyk-y4a.pl'),
+        ):
+            value = {**value, 'target': target}
+            self.assertEqual(expected, UriValue(value).target)
 
     def test_uri_value(self):
         a = UriValue({'priority': 0, 'weight': 0, 'target': 'tel:123-123-1234'})
