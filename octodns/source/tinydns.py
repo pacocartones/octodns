@@ -114,24 +114,39 @@ class TinyDnsBaseSource(BaseSource):
             # we only operate on arpa
             return []
 
+        # the zone's name is lower case
+        name = name.lower()
+
+        if not name.removesuffix('.').endswith(('in-addr.arpa', 'ip6.arpa')):
+            # it's not a straight PTR, the 2nd item has to be an address
+            yield from self._records_for_reverse(zone, lines)
+            return
+
+        if not zone.owns('PTR', name):
+            # if name doesn't live under our zone there's nothing for us to do
+            return
+
+        values = []
+        for line in lines:
+            value = line[1]
+            if value[-1] != '.':
+                value = f'{value}.'
+            values.append(value)
+
+        ttl = self._ttl_for(lines, 2)
+
+        yield 'PTR', name, ttl, values
+
+    def _records_for_reverse(self, zone, lines):
+        # PTR for the address in the 2nd item of each line
+
         names = defaultdict(list)
         for line in lines:
-            if line[0].endswith('in-addr.arpa') or line[0].endswith(
-                'ip6.arpa.'
-            ):
-                # it's a straight PTR record, already in in-addr.arpa format,
-                # 2nd item is the name it points to
-                name = line[0]
-                value = line[1]
-            else:
-                # it's not a PTR we need to build up the PTR data from what
-                # we're given
-                value = line[0]
-                addr = line[1]
-                if '.' not in addr:
-                    addr = u':'.join(textwrap.wrap(line[1], 4))
-                addr = ip_address(addr)
-                name = addr.reverse_pointer
+            value = line[0]
+            addr = line[1]
+            if '.' not in addr:
+                addr = u':'.join(textwrap.wrap(line[1], 4))
+            name = ip_address(addr).reverse_pointer
 
             if value[-1] != '.':
                 value = f'{value}.'
@@ -147,7 +162,7 @@ class TinyDnsBaseSource(BaseSource):
         # =fqdn:ip:ttl:timestamp:lo
         # A (arpa False) & PTR (arpa True)
         if arpa:
-            yield from self._records_for_caret(zone, name, lines, arpa)
+            yield from self._records_for_reverse(zone, lines)
         else:
             yield from self._records_for_plus(zone, name, lines, arpa)
 
@@ -354,7 +369,7 @@ class TinyDnsBaseSource(BaseSource):
         # 6fqdn:ip:ttl:timestamp:lo
         # AAAA (arpa False) & PTR (arpa True)
         if arpa:
-            yield from self._records_for_caret(zone, name, lines, arpa)
+            yield from self._records_for_reverse(zone, lines)
         else:
             yield from self._records_for_three(zone, name, lines, arpa)
 

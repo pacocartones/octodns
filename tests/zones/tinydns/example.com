@@ -22,6 +22,20 @@ Ccname.other.foo:www.other.foo
 # PTR
 ^10.3.2.10.in-addr.arpa:a-ptr.example.com
 ^11.3.2.10.in-addr.arpa:a-ptr-2.example.com:30
+# PTR with a trailing dot
+^12.3.2.10.in-addr.arpa.:a-ptr-3.example.com.
+# IPv6 PTR, with and without a trailing dot, and in upper case
+^1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.d.5.d.c.7.1.0.8.4.3.1.2.0.a.2.ip6.arpa:ptr-v6-1.example.com:30
+^2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.d.5.d.c.7.1.0.8.4.3.1.2.0.a.2.ip6.arpa.:ptr-v6-2.example.com.
+^3.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.D.5.D.C.7.1.0.8.4.3.1.2.0.A.2.IP6.ARPA:ptr-v6-3.example.com
+# PTR from a host and its address
+^ptr-host.example.com:10.2.3.16
+# PTR with two values
+^15.3.2.10.in-addr.arpa:a-ptr-5.example.com
+^15.3.2.10.in-addr.arpa:a-ptr-6.example.com
+# A+PTR for hosts whose names are in arpa
+=ns.3.2.10.in-addr.arpa:10.2.3.14
+=ns.0.d.5.d.c.7.1.0.8.4.3.1.2.0.a.2.ip6.arpa:10.2.3.13
 
 # PTR in another zone we won't be interested in
 ^142.1.168.192.in-addr.arpa:a-ptr.example.com

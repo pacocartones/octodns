@@ -308,6 +308,38 @@ class TestTinyDnsFileSource(TestCase):
             ('10', {'type': 'PTR', 'ttl': 3600, 'value': 'a-ptr.example.com.'}),
             ('11', {'type': 'PTR', 'ttl': 30, 'value': 'a-ptr-2.example.com.'}),
             (
+                '12',
+                {'type': 'PTR', 'ttl': 3600, 'value': 'a-ptr-3.example.com.'},
+            ),
+            (
+                '13',
+                {
+                    'type': 'PTR',
+                    'ttl': 3600,
+                    'value': 'ns.0.d.5.d.c.7.1.0.8.4.3.1.2.0.a.2.ip6.arpa.',
+                },
+            ),
+            (
+                '14',
+                {
+                    'type': 'PTR',
+                    'ttl': 3600,
+                    'value': 'ns.3.2.10.in-addr.arpa.',
+                },
+            ),
+            (
+                '15',
+                {
+                    'type': 'PTR',
+                    'ttl': 3600,
+                    'values': ['a-ptr-5.example.com.', 'a-ptr-6.example.com.'],
+                },
+            ),
+            (
+                '16',
+                {'type': 'PTR', 'ttl': 3600, 'value': 'ptr-host.example.com.'},
+            ),
+            (
                 '8',
                 {
                     'type': 'PTR',
@@ -328,6 +360,27 @@ class TestTinyDnsFileSource(TestCase):
             ),
         ):
             record = Record.new(expected, name, data)
+            expected.add_record(record)
+
+        changes = expected.changes(got, SimpleProvider())
+        self.assertEqual([], changes)
+
+    def test_populate_ip6_arpa(self):
+        name = '0.d.5.d.c.7.1.0.8.4.3.1.2.0.a.2.ip6.arpa.'
+        got = Zone(name, [])
+        self.source.populate(got)
+
+        expected = Zone(name, [])
+        for name, ttl, value in (
+            ('1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0', 30, 'ptr-v6-1.example.com.'),
+            ('2.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0', 3600, 'ptr-v6-2.example.com.'),
+            ('3.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0', 3600, 'ptr-v6-3.example.com.'),
+            # from the 6 line
+            ('3.4.7.5.3.f.e.f.f.f.9.1.4.2.0.0', 3600, 'ipv6-6.example.com.'),
+        ):
+            record = Record.new(
+                expected, name, {'type': 'PTR', 'ttl': ttl, 'value': value}
+            )
             expected.add_record(record)
 
         changes = expected.changes(got, SimpleProvider())
