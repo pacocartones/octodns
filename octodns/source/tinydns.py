@@ -116,22 +116,24 @@ class TinyDnsBaseSource(BaseSource):
 
         names = defaultdict(list)
         for line in lines:
-            if line[0].endswith('in-addr.arpa') or line[0].endswith(
-                'ip6.arpa.'
-            ):
-                # it's a straight PTR record, already in in-addr.arpa format,
-                # 2nd item is the name it points to
-                name = line[0]
-                value = line[1]
-            else:
-                # it's not a PTR we need to build up the PTR data from what
-                # we're given
+            # the zone's name is lower case
+            name = line[0].lower()
+            value = line[1]
+            addr = value
+            if '.' not in addr:
+                addr = u':'.join(textwrap.wrap(addr, 4))
+            try:
+                # if the 2nd item is an address we need to build up the PTR
+                # data from it, and the 1st item is the name it points to
+                name = ip_address(addr).reverse_pointer
                 value = line[0]
-                addr = line[1]
-                if '.' not in addr:
-                    addr = u':'.join(textwrap.wrap(line[1], 4))
-                addr = ip_address(addr)
-                name = addr.reverse_pointer
+            except ValueError:
+                # otherwise it has to be a straight PTR record, already in
+                # arpa format, 2nd item is the name it points to
+                if not name.removesuffix('.').endswith(
+                    ('in-addr.arpa', 'ip6.arpa')
+                ):
+                    continue
 
             if value[-1] != '.':
                 value = f'{value}.'
