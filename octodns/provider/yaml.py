@@ -498,7 +498,7 @@ class YamlProvider(BaseProvider):
 
             if catchall:
                 # Scrub the trailing . to make filenames more sane.
-                filename = decoded_name.replace('/', '%2F')
+                filename = decoded_name
                 filename = join(directory, f'${filename}.yaml')
                 self.log.debug(
                     '_apply:   writing catchall filename=%s', filename
