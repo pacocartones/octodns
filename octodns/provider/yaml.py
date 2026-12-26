@@ -488,7 +488,7 @@ class YamlProvider(BaseProvider):
                     catchall[record] = config
                     continue
                 # names can have a /, e.g. 0/25 in RFC 2317, filenames can't
-                filename = record.replace('/', '%2F')
+                filename = record
                 filename = join(directory, f'{filename}.yaml')
                 self.log.debug('_apply:   writing filename=%s', filename)
 
