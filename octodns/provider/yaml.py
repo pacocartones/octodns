@@ -450,7 +450,7 @@ class YamlProvider(BaseProvider):
             remove(filename)
             filenames.remove(name)
 
-        if not filenames:
+        if False:
             # leave an empty file so that the zone still exists
             name = zone.decoded_name[:-1].replace('/', '%2F')
             with open(join(directory, f'${name}.yaml'), 'w') as fh:
