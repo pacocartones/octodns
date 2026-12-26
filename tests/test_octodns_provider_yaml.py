@@ -13,8 +13,9 @@ from yaml.constructor import ConstructorError
 
 from octodns.idna import idna_encode
 from octodns.provider import ProviderException
+from octodns.provider.plan import Plan
 from octodns.provider.yaml import SplitYamlProvider, YamlProvider
-from octodns.record import Create, NsValue, Record, ValuesMixin
+from octodns.record import Create, Delete, NsValue, Record, ValuesMixin
 from octodns.record.exception import ValidationError
 from octodns.zone import SubzoneRecordException, Zone
 
@@ -971,6 +972,57 @@ class TestSplitYamlProvider(TestCase):
                     listdir(join(td.dirname, '0/25.2.0.192.in-addr.arpa.tst'))
                 ),
             )
+
+    def test_apply_removes_files_of_deleted_records(self):
+        def zone_with(*names):
+            zone = Zone('unit.tests.', [])
+            for name in names:
+                data = {'type': 'A', 'ttl': 60, 'value': '1.2.3.4'}
+                zone.add_record(Record.new(zone, name, data))
+            return zone
+
+        def names(provider):
+            zone = Zone('unit.tests.', [])
+            provider.populate(zone)
+            return sorted(r.name for r in zone.records)
+
+        with TemporaryDirectory() as td:
+            directory = join(td.dirname, 'unit.tests.tst')
+            provider = YamlProvider(
+                'test', td.dirname, split_extension='.tst', enforce_order=False
+            )
+            provider.apply(
+                provider.plan(zone_with('', '*', '0-25', '0/25', 'a', 'b'))
+            )
+
+            # the files of what's deleted go away, 0-25.yaml still has 0-25
+            provider.apply(provider.plan(zone_with('0-25', 'b')))
+            self.assertEqual(['0-25', 'b'], names(provider))
+            self.assertEqual(['0-25.yaml', 'b.yaml'], sorted(listdir(directory)))
+
+            # b.yaml has a record that isn't part of the plan
+            with open(join(directory, 'b.yaml'), 'a') as fh:
+                fh.write('other:\n  type: A\n  value: 1.2.3.4\n')
+            # c lives in a file with another name
+            with open(join(directory, 'custom.yaml'), 'w') as fh:
+                fh.write('c:\n  type: A\n  value: 1.2.3.4\n')
+            desired = zone_with('0-25')
+            existing = zone_with('0-25', 'b', 'c')
+            changes = [Delete(r) for r in existing.records if r.name in 'bc']
+            with self.assertLogs(provider.log, 'WARNING') as logs:
+                provider.apply(Plan(existing, desired, changes, True))
+            self.assertEqual(1, len(logs.output))
+            self.assertIn('b.yaml, it has other records', logs.output[0])
+            self.assertEqual(['0-25', 'b', 'c', 'other'], names(provider))
+
+            # removing everything leaves an empty zone
+            for filename in ('b.yaml', 'custom.yaml'):
+                remove(join(directory, filename))
+            existing = zone_with('0-25')
+            changes = [Delete(r) for r in existing.records]
+            provider.apply(Plan(existing, zone_with(), changes, True))
+            self.assertEqual(['$unit.tests.yaml'], listdir(directory))
+            self.assertEqual([], names(provider))
 
     def test_unsorted(self):
         source = SplitYamlProvider(

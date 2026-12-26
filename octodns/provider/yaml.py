@@ -83,6 +83,9 @@ best practice that the files be named RECORD.yaml, but all files are
 sourced and processed ignoring the filenames so it is up to you how to
 organize them.
 
+When used as a target RECORD.yaml is removed once all of the records in it have
+been deleted. Records in files with other names are not cleaned up.
+
 With `split_extension: .` the directory structure for the zone github.com.
 managed under directory "zones/" would look like::
 
@@ -173,13 +176,14 @@ and internally (with the custom overrides) with
 
 import logging
 from collections import defaultdict
-from os import listdir, makedirs
+from os import listdir, makedirs, remove
 from os.path import dirname, isdir, isfile, join
 
 from ..deprecation import deprecated
-from ..record import Record
+from ..record import Delete, Record
 from ..record.chunked import escape_chunk_quotes
 from ..yaml import safe_dump, safe_load
+from ..zone import Zone
 from . import ProviderException
 from .base import BaseProvider
 
@@ -432,6 +436,35 @@ class YamlProvider(BaseProvider):
         # names can have a /, e.g. RFC 2317's 0/25, filenames can't
         return f'{record_name.replace("/", "-")}.yaml'
 
+    def _remove_split_files(self, zone, directory, written, changes):
+        deleted = {c.existing for c in changes if isinstance(c, Delete)}
+        filenames = {
+            self._split_filename(zone.decoded_name[:-1], r.decoded_name)
+            for r in deleted
+        }
+        for filename in sorted(filenames - written.keys()):
+            filename = join(directory, filename)
+            if not isfile(filename):
+                continue
+            # leave the file alone if there's anything else in it, e.g. records
+            # that a processor removed from existing
+            found = Zone(zone.name, zone.sub_zones, mergers=zone.mergers)
+            self._populate_from_file(filename, found, lenient=True)
+            if found.records - deleted:
+                self.log.warning(
+                    '_apply:   not removing filename=%s, it has other records',
+                    filename,
+                )
+                continue
+            self.log.debug('_apply:   removing filename=%s', filename)
+            remove(filename)
+
+        if deleted and not any(f.endswith('.yaml') for f in listdir(directory)):
+            # an empty file, so that the zone still exists
+            filename = self._split_filename(zone.decoded_name[:-1], '')
+            with open(join(directory, filename), 'w') as fh:
+                safe_dump({}, fh, order_mode=self.order_mode)
+
     def _apply(self, plan):
         # make a copy of existing we can muck with
         copy = plan.existing.copy()
@@ -499,6 +532,8 @@ class YamlProvider(BaseProvider):
                 self.log.debug('_apply:   writing filename=%s', filename)
                 with open(filename, 'w') as fh:
                     safe_dump(record_data, fh, order_mode=self.order_mode)
+
+            self._remove_split_files(copy, directory, files, changes)
 
         else:
             # single large file
