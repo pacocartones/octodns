@@ -83,10 +83,6 @@ best practice that the files be named RECORD.yaml, but all files are
 sourced and processed ignoring the filenames so it is up to you how to
 organize them.
 
-When used as a target the files of deleted records are removed, unless they
-have other records in them that octoDNS did not write out again, e.g. because a
-processor ignores them.
-
 With `split_extension: .` the directory structure for the zone github.com.
 managed under directory "zones/" would look like::
 
@@ -177,14 +173,13 @@ and internally (with the custom overrides) with
 
 import logging
 from collections import defaultdict
-from os import listdir, makedirs, remove
+from os import listdir, makedirs
 from os.path import isdir, isfile, join, split
 
 from ..deprecation import deprecated
-from ..record import Delete, Record
+from ..record import Record
 from ..record.chunked import escape_chunk_quotes
 from ..yaml import safe_dump, safe_load
-from ..zone import Zone
 from . import ProviderException
 from .base import BaseProvider
 
@@ -431,31 +426,6 @@ class YamlProvider(BaseProvider):
         )
         return exists
 
-    def _remove_deleted(self, existing, directory, deleted):
-        filenames = {f for f in listdir(directory) if f.endswith('.yaml')}
-        for name in sorted(filenames):
-            filename = join(directory, name)
-            found = Zone(existing.name, existing.sub_zones)
-            self._populate_from_file(filename, found, lenient=True)
-            if not found.records & deleted:
-                continue
-            # the rest of existing has just been written to its own files
-            if found.records - existing.records:
-                self.log.warning(
-                    '_apply:   not removing filename=%s, it has other records',
-                    filename,
-                )
-                continue
-            self.log.debug('_apply:   removing filename=%s', filename)
-            remove(filename)
-            filenames.remove(name)
-
-        if not filenames:
-            # leave an empty file so that the zone still exists
-            name = existing.decoded_name[:-1].replace('/', '%2F')
-            with open(join(directory, f'${name}.yaml'), 'w') as fh:
-                safe_dump({}, fh, order_mode=self.order_mode)
-
     def _apply(self, plan):
         # make a copy of existing we can muck with
         copy = plan.existing.copy()
@@ -535,10 +505,6 @@ class YamlProvider(BaseProvider):
                 )
                 with open(filename, 'w') as fh:
                     safe_dump(catchall, fh, order_mode=self.order_mode)
-
-            deleted = {c.existing for c in changes if isinstance(c, Delete)}
-            if deleted:
-                self._remove_deleted(plan.existing, directory, deleted)
 
         else:
             # single large file
