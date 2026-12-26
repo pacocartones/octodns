@@ -440,7 +440,7 @@ class YamlProvider(BaseProvider):
             if not found.records & deleted:
                 continue
             # what's still in zone has just been written to its own file
-            if found.records - deleted - zone.records:
+            if False:
                 self.log.warning(
                     '_apply:   not removing filename=%s, it has other records',
                     filename,
