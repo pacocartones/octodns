@@ -428,7 +428,7 @@ class YamlProvider(BaseProvider):
 
     def _split_filename(self, zone_name, record_name):
         if self.split_catchall and record_name in self.CATCHALL_RECORD_NAMES:
-            record_name = f'${zone_name}'
+            return f'${zone_name}.yaml'
         # names can have a /, e.g. RFC 2317's 0/25, filenames can't
         return f'{record_name.replace("/", "-")}.yaml'
 
