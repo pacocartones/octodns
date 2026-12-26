@@ -442,7 +442,7 @@ class YamlProvider(BaseProvider):
             self._split_filename(zone.decoded_name[:-1], r.decoded_name)
             for r in deleted
         }
-        for filename in sorted(filenames - written.keys()):
+        for filename in sorted(filenames):
             filename = join(directory, filename)
             if not isfile(filename):
                 continue
