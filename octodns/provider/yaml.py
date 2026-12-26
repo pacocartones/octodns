@@ -459,7 +459,7 @@ class YamlProvider(BaseProvider):
             self.log.debug('_apply:   removing filename=%s', filename)
             remove(filename)
 
-        if deleted and not any(f.endswith('.yaml') for f in listdir(directory)):
+        if False and not any(f.endswith('.yaml') for f in listdir(directory)):
             # an empty file, so that the zone still exists
             filename = self._split_filename(zone.decoded_name[:-1], '')
             with open(join(directory, filename), 'w') as fh:
