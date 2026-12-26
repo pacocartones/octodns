@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza211-SL1-proof2-mutdir"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "3326dffddabdbd49b01e02765b1fb7cf49891326"
+  RED: "d1909ab4bb1bd048a8e258b9d6aafa32b13926e9"
+  GREEN: "97b6ee6c981d83585eb168145d5f9c11df8f9d71"
+  REVERT: "09f249c5e9fe548cac91071d2e408db330b746dc"
+  MUTATION: "65726007de39107eb734f02c9ecb2b37919a9064"
+  SETUP: "python -m pip install -q -r requirements.txt && python -m pip install -q -e ."
+  RUNNER: "python -m pytest"
+  TEST: "tests/test_octodns_provider_yaml.py -k test_slash_in"
+  REASON: "No such file or directory: .*0/25|'0-25', 'NS'"
+  REPEAT: "10"
+  SUITE: "python -m pytest --disable-socket tests/test_octodns_provider_yaml.py"
+  CASES: ""
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "97b6ee6c981d83585eb168145d5f9c11df8f9d71", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
