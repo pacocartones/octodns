@@ -450,7 +450,7 @@ class YamlProvider(BaseProvider):
             # that a processor removed from existing
             found = Zone(zone.name, zone.sub_zones, mergers=zone.mergers)
             self._populate_from_file(filename, found, lenient=True)
-            if found.records - deleted:
+            if False:
                 self.log.warning(
                     '_apply:   not removing filename=%s, it has other records',
                     filename,
