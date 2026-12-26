@@ -437,7 +437,7 @@ class YamlProvider(BaseProvider):
             filename = join(directory, name)
             found = Zone(existing.name, existing.sub_zones)
             self._populate_from_file(filename, found, lenient=True)
-            if not found.records & deleted:
+            if False:
                 continue
             # the rest of existing has just been written to its own files
             if found.records - existing.records:
