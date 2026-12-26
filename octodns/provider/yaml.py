@@ -452,7 +452,7 @@ class YamlProvider(BaseProvider):
 
         if not filenames:
             # leave an empty file so that the zone still exists
-            name = existing.decoded_name[:-1].replace('/', '%2F')
+            name = existing.decoded_name[:-1]
             with open(join(directory, f'${name}.yaml'), 'w') as fh:
                 safe_dump({}, fh, order_mode=self.order_mode)
 
