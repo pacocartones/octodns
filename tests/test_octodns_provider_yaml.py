@@ -12,6 +12,7 @@ from yaml import safe_load
 from yaml.constructor import ConstructorError
 
 from octodns.idna import idna_encode
+from octodns.processor.filter import NameRejectlistFilter
 from octodns.provider import ProviderException
 from octodns.provider.yaml import SplitYamlProvider, YamlProvider
 from octodns.record import Create, NsValue, Record, ValuesMixin
@@ -968,6 +969,59 @@ class TestSplitYamlProvider(TestCase):
                     listdir(join(td.dirname, '0/25.2.0.192.in-addr.arpa.tst'))
                 ),
             )
+
+    def test_apply_removes_files_of_deleted_records(self):
+        def zone_with(*names):
+            zone = Zone('unit.tests.', [])
+            for name in names:
+                data = {'type': 'A', 'ttl': 60, 'value': '1.2.3.4'}
+                zone.add_record(Record.new(zone, name, data))
+            return zone
+
+        with TemporaryDirectory() as td:
+            provider = YamlProvider('test', td.dirname, split_extension='.tst')
+            directory = join(td.dirname, 'unit.tests.tst')
+
+            def write(filename, *names):
+                with open(join(directory, filename), 'w') as fh:
+                    fh.write('# comment\n')
+                    for name in names:
+                        # the ttl isn't valid, existing records are lenient
+                        fh.write(
+                            f'{name}: {{ttl: -1, type: A, value: 1.2.3.4}}\n'
+                        )
+
+            def names():
+                zone = Zone('unit.tests.', [])
+                provider.populate(zone, lenient=True)
+                return sorted(r.decoded_name for r in zone.records)
+
+            provider.apply(provider.plan(zone_with('', '*', 'a', 'déjà')))
+            write('mixed.yaml', 'b', 'c')
+            write('ignored.yaml', 'd', 'ignored')
+            write('empty.yaml')
+
+            # only a and c are left
+            plan = provider.plan(
+                zone_with('a', 'c'),
+                processors=[NameRejectlistFilter('test', ['ignored'])],
+            )
+            with self.assertLogs(provider.log, 'WARNING') as logs:
+                provider.apply(plan)
+            # ignored isn't in the plan, so its file has to stay
+            self.assertEqual(1, len(logs.output))
+            self.assertIn('ignored.yaml, it has other records', logs.output[0])
+            self.assertEqual(
+                ['a.yaml', 'c.yaml', 'empty.yaml', 'ignored.yaml'],
+                sorted(listdir(directory)),
+            )
+            self.assertEqual(['a', 'c', 'd', 'ignored'], names())
+
+            # with everything gone there's still an empty zone
+            remove(join(directory, 'empty.yaml'))
+            provider.apply(provider.plan(zone_with()))
+            self.assertEqual(['$unit.tests.yaml'], listdir(directory))
+            self.assertEqual([], names())
 
     def test_unsorted(self):
         source = SplitYamlProvider(
