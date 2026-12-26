@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza211-SY1b-proof-mutwritten"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "99900c161d6125ac5bff890428a1efe15f8e76a1"
+  RED: "c157b9df51eb55c671be9e72e5c30ec0741f9f64"
+  GREEN: "3c14b8f12260ab9d30d53939439cde5ba6e570ae"
+  REVERT: "0be38385fa178e2aaa5adf3f6a1a4f47f05b6875"
+  MUTATION: "17c65fd78007046974e7dbbc6aece898890a2ba1"
+  SETUP: "python -m pip install -q -r requirements.txt && python -m pip install -q -e ."
+  RUNNER: "python -m pytest"
+  TEST: "tests/test_octodns_provider_yaml.py -k test_apply_removes_files_of_deleted_records"
+  REASON: "Lists differ: .*yaml|no logs of level WARNING|2 != |ttl|no YAMLs found|1 != "
+  REPEAT: "10"
+  SUITE: "python -m pytest --disable-socket tests/test_octodns_provider_yaml.py"
+  CASES: ""
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "3c14b8f12260ab9d30d53939439cde5ba6e570ae", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
