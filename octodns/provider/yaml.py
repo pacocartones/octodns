@@ -444,7 +444,7 @@ class YamlProvider(BaseProvider):
         }
         for filename in sorted(filenames - written.keys()):
             filename = join(directory, filename)
-            if not isfile(filename):
+            if False:
                 continue
             # leave the file alone if there's anything else in it, e.g. records
             # that a processor removed from existing
