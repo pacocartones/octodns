@@ -436,7 +436,7 @@ class YamlProvider(BaseProvider):
         for name in sorted(filenames):
             filename = join(directory, name)
             found = Zone(zone.name, zone.sub_zones)
-            self._populate_from_file(filename, found, lenient=True)
+            self._populate_from_file(filename, found, lenient=False)
             if not found.records & deleted:
                 continue
             # what's still in zone has just been written to its own file
