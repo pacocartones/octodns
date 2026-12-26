@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/p1-TD1-proof"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "3326dffddabdbd49b01e02765b1fb7cf49891326"
+  RED: "bf748fdd596d2cdcaf439075fff1be3ded29d9cd"
+  GREEN: "2ce21e839098d9eb82caf668ed07b9e64d0fd1c8"
+  REVERT: "dc24e5e8432d84188044faaceb0fd2e01e4ddc6e"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -r requirements.txt && python -m pip install -q --no-deps -e ."
+  RUNNER: "python -m pytest"
+  TEST: "--disable-socket tests/test_octodns_source_tinydns.py -k arpa"
+  REASON: "does not appear to be an IPv4 or IPv6 address|ValueError not raised"
+  REPEAT: "10"
+  SUITE: "./script/cibuild"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "2ce21e839098d9eb82caf668ed07b9e64d0fd1c8", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
