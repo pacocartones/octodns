@@ -47,8 +47,7 @@ Core provider for records configured in yaml files on disk::
     # `$[zone.name].yaml`. If you would prefer this catchall file not be
     # used `split_catchall` can be set to False to instead write those
     # records out to `.yaml` and `*.yaml` respectively. Note that some
-    # operating systems may not allow files with those names. A `/` in the
-    # name of a record is `%2F` in the filename, e.g. `0%2F25.yaml`.
+    # operating systems may not allow files with those names.
     # (optional, default True)
     split_catchall: true
 
@@ -174,7 +173,7 @@ and internally (with the custom overrides) with
 import logging
 from collections import defaultdict
 from os import listdir, makedirs
-from os.path import isdir, isfile, join, split
+from os.path import isdir, isfile, join
 
 from ..deprecation import deprecated
 from ..record import Record
@@ -487,9 +486,7 @@ class YamlProvider(BaseProvider):
                 if self.split_catchall and record in self.CATCHALL_RECORD_NAMES:
                     catchall[record] = config
                     continue
-                # names can have a /, e.g. 0/25 in RFC 2317, filenames can't
-                filename = record.replace('/', '%2F')
-                filename = join(directory, f'{filename}.yaml')
+                filename = join(directory, f'{record}.yaml')
                 self.log.debug('_apply:   writing filename=%s', filename)
 
                 with open(filename, 'w') as fh:
@@ -498,8 +495,7 @@ class YamlProvider(BaseProvider):
 
             if catchall:
                 # Scrub the trailing . to make filenames more sane.
-                filename = decoded_name.replace('/', '%2F')
-                filename = join(directory, f'${filename}.yaml')
+                filename = join(directory, f'${decoded_name}.yaml')
                 self.log.debug(
                     '_apply:   writing catchall filename=%s', filename
                 )
@@ -509,8 +505,6 @@ class YamlProvider(BaseProvider):
         else:
             # single large file
             filename = join(self.directory, f'{copy.decoded_name}yaml')
-            # a / in the zone name makes for a subdirectory
-            makedirs(split(filename)[0], exist_ok=True)
             self.log.debug('_apply:   writing filename=%s', filename)
             with open(filename, 'w') as fh:
                 safe_dump(
