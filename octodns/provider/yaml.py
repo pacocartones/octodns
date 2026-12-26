@@ -492,7 +492,7 @@ class YamlProvider(BaseProvider):
             files = defaultdict(dict)
             for record, config in data.items():
                 filename = self._split_filename(decoded_name, record)
-                files[filename][record] = config
+                files[filename] = {record: config}
 
             for filename, record_data in files.items():
                 filename = join(directory, filename)
