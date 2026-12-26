@@ -47,7 +47,8 @@ Core provider for records configured in yaml files on disk::
     # `$[zone.name].yaml`. If you would prefer this catchall file not be
     # used `split_catchall` can be set to False to instead write those
     # records out to `.yaml` and `*.yaml` respectively. Note that some
-    # operating systems may not allow files with those names.
+    # operating systems may not allow files with those names. A `/` in a name
+    # is written as `-` in the filename, e.g. `0-25.yaml` for `0/25`.
     # (optional, default True)
     split_catchall: true
 
@@ -173,7 +174,7 @@ and internally (with the custom overrides) with
 import logging
 from collections import defaultdict
 from os import listdir, makedirs
-from os.path import isdir, isfile, join
+from os.path import dirname, isdir, isfile, join
 
 from ..deprecation import deprecated
 from ..record import Record
@@ -425,6 +426,12 @@ class YamlProvider(BaseProvider):
         )
         return exists
 
+    def _split_filename(self, zone_name, record_name):
+        if self.split_catchall and record_name in self.CATCHALL_RECORD_NAMES:
+            record_name = f'${zone_name}'
+        # names can have a /, e.g. RFC 2317's 0/25, filenames can't
+        return f'{record_name.replace("/", "-")}.yaml'
+
     def _apply(self, plan):
         # make a copy of existing we can muck with
         copy = plan.existing.copy()
@@ -481,30 +488,23 @@ class YamlProvider(BaseProvider):
                 self.log.debug('_apply: creating split directory=%s', directory)
                 makedirs(directory)
 
-            catchall = {}
+            # more than one record name can end up in the same file
+            files = defaultdict(dict)
             for record, config in data.items():
-                if self.split_catchall and record in self.CATCHALL_RECORD_NAMES:
-                    catchall[record] = config
-                    continue
-                filename = join(directory, f'{record}.yaml')
+                filename = self._split_filename(decoded_name, record)
+                files[filename][record] = config
+
+            for filename, record_data in files.items():
+                filename = join(directory, filename)
                 self.log.debug('_apply:   writing filename=%s', filename)
-
                 with open(filename, 'w') as fh:
-                    record_data = {record: config}
                     safe_dump(record_data, fh, order_mode=self.order_mode)
-
-            if catchall:
-                # Scrub the trailing . to make filenames more sane.
-                filename = join(directory, f'${decoded_name}.yaml')
-                self.log.debug(
-                    '_apply:   writing catchall filename=%s', filename
-                )
-                with open(filename, 'w') as fh:
-                    safe_dump(catchall, fh, order_mode=self.order_mode)
 
         else:
             # single large file
             filename = join(self.directory, f'{copy.decoded_name}yaml')
+            # a / in the zone name makes for a subdirectory
+            makedirs(dirname(filename), exist_ok=True)
             self.log.debug('_apply:   writing filename=%s', filename)
             with open(filename, 'w') as fh:
                 safe_dump(
