@@ -510,7 +510,6 @@ class YamlProvider(BaseProvider):
             # single large file
             filename = join(self.directory, f'{copy.decoded_name}yaml')
             # a / in the zone name makes for a subdirectory
-            makedirs(dirname(filename), exist_ok=True)
             self.log.debug('_apply:   writing filename=%s', filename)
             with open(filename, 'w') as fh:
                 safe_dump(
