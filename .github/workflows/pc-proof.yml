@@ -1,0 +1,46 @@
+# Fork-only proof, never sent upstream.
+name: pc-proof
+on:
+  push:
+    branches: ["pc/r189-SL1-win"]
+permissions:
+  contents: read
+env:
+  BASE: f4000541c0b97f4d6dbe5e9e8c45b9398e25c14a
+  RED: 542d8a461a45fc42d33c97ee18ae3a62ef86105a
+  GREEN: daff86965a35238cc5ee6da46f1c88bc07cd7ee4
+  REVERT: e6320d6a5556d605101ec8887c1a5cfd8ba19808
+jobs:
+  other-os:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest]
+    steps:
+      - run: git config --system core.protectNTFS false
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with:
+          path: src
+          ref: daff86965a35238cc5ee6da46f1c88bc07cd7ee4
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /octodns/
+            /tests/*.py
+            /requirements.txt
+            /pyproject.toml
+            /setup.py
+            /README.md
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - working-directory: src
+        shell: bash
+        run: |
+          git log -1 --format='HEAD %H'
+          python -m pip install -q -r requirements.txt && python -m pip install -q -e .
+          python -m pytest -q -p no:cacheprovider tests/test_octodns_provider_yaml.py -k test_slash_in
+          git -C . checkout -q -f daff86965a35238cc5ee6da46f1c88bc07cd7ee4 && python -m pytest -q -p no:cacheprovider tests/test_octodns_provider_yaml.py -k test_slash_in -v
