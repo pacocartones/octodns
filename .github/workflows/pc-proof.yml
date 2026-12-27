@@ -1,0 +1,40 @@
+# Fork-only proof, never sent upstream. scripts/fork_proof.py --kit py fills the @...@ and pushes this file alone to a new
+# branch of our fork, beside proof_kit.py (its docstring says what each part checks).
+name: pc-proof
+on:
+  push:
+    branches: ["pc/caza214-RA1-proof"]
+permissions:
+  contents: read
+env:
+  KIT: py
+  BASE: "f4000541c0b97f4d6dbe5e9e8c45b9398e25c14a"
+  RED: "a5b717f1c3eb1c3726f5cb5e0bedbdd95d7495a6"
+  GREEN: "e83a9c2781d3f1964cecf3381aa1643fdf28cf23"
+  REVERT: "64c8b9089cd8cd4a4a7a009c0ebbd710e4be28ae"
+  MUTATION: ""
+  SETUP: "python -m pip install -q -r requirements.txt"
+  RUNNER: "python -m pytest"
+  TEST: "--disable-socket tests/test_octodns_cmds_report.py -k test_unsupported_types"
+  REASON: "UnknownRdatatype"
+  REPEAT: "10"
+  SUITE: "./script/cibuild"
+  CASES: "cases.py"
+jobs:
+  proof:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["alone", "suite-red", "suite-green", "cases"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        with: {path: src, ref: "e83a9c2781d3f1964cecf3381aa1643fdf28cf23", fetch-depth: 0, persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: /usr/bin/python3 -X utf8 "$GITHUB_WORKSPACE/kit/proof_kit.py" "${{ matrix.part }}"
+        working-directory: src
