@@ -1,0 +1,27 @@
+# Fork-only proof, never sent upstream.
+name: pc-proof
+on:
+  push:
+    branches: ["pc/r189-SY1-repro"]
+permissions:
+  contents: read
+jobs:
+  repro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        what: ["main", "octodns==1.23.0"]
+    steps:
+      - uses: actions/checkout@v7
+        with: {path: kit, persist-credentials: false}
+      - uses: actions/checkout@v7
+        if: matrix.what == 'main'
+        with: {path: src, ref: "f4000541c0b97f4d6dbe5e9e8c45b9398e25c14a", persist-credentials: false}
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.13"}
+      - run: |
+          if [ "${{ matrix.what }}" = main ]; then git -C src log -1 --format='HEAD %H'; pip install -q ./src; else pip install -q "${{ matrix.what }}"; fi
+          pip list | grep -i octodns
+          bash kit/repro.sh
